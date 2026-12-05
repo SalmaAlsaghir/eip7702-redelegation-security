@@ -1,14 +1,12 @@
-# Reproducing the EIP-7702 project
+# Reproducing my results
 
-Run commands from the repository root. The checked-in `results/` files are a
-fixed research snapshot; there is no need to rerun every RPC query to review
-or test the project.
+Run everything from the repo root. The files in `results/` are a saved snapshot of what
+I got, so you don't need to rerun every RPC query to check my work.
 
-## Environment and local tests
+## Setup and local tests
 
-Requirements: Python 3, Foundry (`forge` and `cast`), and an Ethereum mainnet
-RPC endpoint with **historical state** access for the fork and storage queries.
-The repository uses `lib/forge-std` as a Git submodule.
+You need Python 3, Foundry (`forge`, `cast`), and a mainnet RPC endpoint that can serve
+**historical state**. `lib/forge-std` is a git submodule.
 
 ```bash
 git submodule update --init --recursive
@@ -18,68 +16,71 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Set `ALCHEMY_RPC_URL` in your local `.env` to an archive-capable mainnet RPC URL.
-Never commit `.env` or print the URL to issue reports. The name of the variable
-is historical; the endpoint does not have to be Alchemy if it supports the
-required RPC methods.
+Set `ALCHEMY_RPC_URL` in your local `.env` to an archive-capable mainnet RPC URL. Please
+don't commit `.env` or paste the URL anywhere public. The variable name is a leftover
+from when I started with Alchemy. Any provider works if it supports the RPC methods
+below.
 
 ```bash
 source .env
 forge test --summary
 ```
 
-The expected result as of the current project revision is **22 passing tests**
-across `RedelegationTest` (9), `ImprovementsTest` (5),
-`MainnetInformedMigrationTest` (3), and `ERC7779StudyTest` (5). The fork tests
-use block `25604759` and require `eth_getCode`/historical storage access.
-The other suites are local. These are assertions about the defined test
-scenarios, not verification of all possible wallet behaviors.
+You should see **22 passing tests**: `RedelegationTest` (9), `ImprovementsTest` (5),
+`MainnetInformedMigrationTest` (3) and `ERC7779StudyTest` (5). The fork tests use block
+`25604759` and need `eth_getCode` and historical storage access. The other suites run
+locally. The tests only check the scenarios I wrote. They don't prove anything about
+wallets in general.
 
-## Data provenance and collection
+## Data and scripts
 
-The sample covers Ethereum mainnet blocks **25,604,639–25,604,938** (300
-consecutive blocks on July 24, 2026). The initial collection uses the public
-RPC URL hardcoded in `script/collect_7702.py`. The remaining historical-state
-scripts use `ALCHEMY_RPC_URL`; some need `eth_getProof` and `eth_call` as well
-as transaction/receipt lookups.
+My sample is Ethereum mainnet blocks **25,604,639 to 25,604,938** (300 consecutive
+blocks on July 24, 2026). The first script uses the public RPC URL hardcoded in
+`script/collect_7702.py`. The later scripts use `ALCHEMY_RPC_URL`, and some of them also
+need `eth_getProof` and `eth_call`.
 
-### Pipeline and outputs
+### Order and outputs
 
-| Order | Command | Input | Primary output |
+| Order | Command | Input | Output |
 |---|---|---|---|
-| 1 | `python script/collect_7702.py --start 25604639 --blocks 300` | Full blocks + EIP-7702 transaction authorization lists from public JSON-RPC | `results/mainnet_7702_pilot.csv`, `results/mainnet_7702_blocks_pilot.csv` |
-| 2 | `python script/analyze_7702.py` | Authorization CSV | Console summary of candidate redelegations; does not write a file |
-| 3 | `python script/verify_7702_onchain.py` | Authorization CSV; archive `eth_getCode` and `eth_getProof` | `results/verified_7702_switches.csv` |
-| 4 | `python script/fingerprint_delegates.py` | Verified switches; archived implementation bytecode | `results/delegate_bytecode_fingerprints.csv` |
-| 5 | `python script/scan_storage_opcodes.py` | Fingerprints; implementation bytecode | `results/delegate_storage_opcodes.csv` |
-| 6 | `python script/analyze_delegate_storage.py` | Verified switches and opcode scan; historical storage and getter RPC calls | `results/delegate_getter_probes.csv`, `results/transition_storage_classification.csv` |
-| 7 | `python script/finalize_7702_pilot.py` | Collection CSV and classified transitions; transaction/receipt RPC calls | `results/7702_case_transactions.csv` and printed event analysis |
-| Optional | `python script/audit_entry_slots.py` | Verified switches; historical code and slots 0–3 for four accounts | `results/entry_slot_audit.csv` |
+| 1 | `python script/collect_7702.py --start 25604639 --blocks 300` | Full blocks and EIP-7702 authorization lists from public RPC | `results/mainnet_7702_pilot.csv`, `results/mainnet_7702_blocks_pilot.csv` |
+| 2 | `python script/analyze_7702.py` | Authorization CSV | Prints a summary of candidate redelegations, writes no file |
+| 3 | `python script/verify_7702_onchain.py` | Authorization CSV, archive `eth_getCode` and `eth_getProof` | `results/verified_7702_switches.csv` |
+| 4 | `python script/fingerprint_delegates.py` | Verified switches, delegate bytecode | `results/delegate_bytecode_fingerprints.csv` |
+| 5 | `python script/scan_storage_opcodes.py` | Fingerprints, delegate bytecode | `results/delegate_storage_opcodes.csv` |
+| 6 | `python script/analyze_delegate_storage.py` | Verified switches, opcode scan, historical storage and getter calls | `results/delegate_getter_probes.csv`, `results/transition_storage_classification.csv` |
+| 7 | `python script/finalize_7702_pilot.py` | Collection CSV, classified transitions, transaction and receipt calls | `results/7702_case_transactions.csv` and a printed event analysis |
+| Extra | `python script/audit_entry_slots.py` | Verified switches, historical code and slots 0 to 3 for four accounts | `results/entry_slot_audit.csv` |
+| Extra | `python script/inspect_delegate_slots.py` | Bytecode of 0x0969, 0x88cf and 0x0727 at block 25604897 | Prints the instructions before each SLOAD and SSTORE, saved to `results/delegate_slot_inspection.txt` |
+| Extra | `python script/inspect_0969_window.py` | 0x0969 bytecode, blocks 25604896 to 25604903 | Function selectors and the transactions touching account 0xd667, saved to `results/delegate_0969_inspection.txt` |
+| Extra | `python script/trace_0969_tx.py` | Transaction `0x0f296bf344db14dd933ebeffd3a9f4ecee0f5c9950576e6596f660a9adb42f01` | Status, call tree and storage reads, saved to `results/delegate_0969_tx_trace.txt` |
+| Extra | `python script/inspect_0969_depth1.py` | Same transaction | Environment, comparison and call opcodes run by the account's own code, saved to `results/delegate_0969_depth1.txt` |
 
-`script/recover_authorizations.py` is a **standalone single-transaction example**
-that recovers authorizing account addresses from signed EIP-7702 tuples. It is
-not required in the batch-processing pipeline because the collector already
-performs signature recovery.
+The four "Extra" inspection scripts only print to the console. I saved their output with
+`tee`, for example `python script/trace_0969_tx.py 2>&1 | tee results/delegate_0969_tx_trace.txt`.
 
-The saved `results/verified_abc_storage.json` was produced in an exploratory
-historical-state check; no dedicated generator for that file is currently
-included. Do not describe the entire repository as one-command reproducible.
+`script/recover_authorizations.py` is a single-transaction example that recovers the
+signer of an EIP-7702 tuple. The pipeline doesn't need it, because the collector already
+recovers signers.
 
-Commands 1 and 3–7 query remote services and may take time, hit rate limits,
-or incur usage costs. The collection script overwrites its two pilot CSV files;
-run it only when a fresh collection is intended. The scripted analyses also
-write their corresponding result CSVs.
+`results/verified_abc_storage.json` came from an early historical-state check, and I
+never added a script for it to the repo. So the whole project is not one-command
+reproducible.
 
-## Historical execution traces
+Scripts 1 and 3 to 7 call remote services. They can be slow, hit rate limits or cost
+credits. Script 1 overwrites its two CSV files, so only run it if you want a fresh
+collection. The other scripts also overwrite their own output files.
 
-The relevant transactions are:
+## Historical traces
 
-- Successful initialization (block 25,604,757):
+These are the two transactions behind the "Already initialized" case:
+
+- Successful initialization, block 25,604,757:
   `0xcf593c4003be9a20b11255b9b5b40cbd660aec37200953ac525ebf68cfe03475`
-- Reverted initialization (block 25,604,759):
+- Reverted initialization, block 25,604,759:
   `0x6000c242bd517962188d2d214873b32ea7ffb2b61349d2bf8bd75d0c30437aa6`
 
-Reproduce them using Foundry's `cast run` and an archive-capable endpoint:
+You can replay them with `cast run` and an archive endpoint:
 
 ```bash
 source .env
@@ -87,27 +88,29 @@ cast run 0xcf593c4003be9a20b11255b9b5b40cbd660aec37200953ac525ebf68cfe03475 --rp
 cast run 0x6000c242bd517962188d2d214873b32ea7ffb2b61349d2bf8bd75d0c30437aa6 --rpc-url "$ALCHEMY_RPC_URL"
 ```
 
-The second command is **expected to report failure**: the inner
-`initialize(address)` reverted with `Already initialized`. The EIP-7702
-code-delegation change nevertheless remained applied. Saved replay outputs
-are in `results/traces/`. Replaying earlier transactions in those blocks
-can be expensive or slow; `cast run --quick` would skip prior transactions
-and is not a reliable substitute when confirming the historical revert.
+The second command should **report a failure**. The inner `initialize(address)` call
+reverted with `Already initialized`, but the change of delegated code still stayed
+applied. My saved replay outputs are in `results/traces/`. Replaying the earlier
+transactions in those blocks can be slow. `cast run --quick` skips them, but I wouldn't
+trust it to confirm this revert.
 
-## Reading the results correctly
+## How to read the results
 
-- `mainnet_7702_pilot.csv` contains **authorization tuples**, not a list of
-  confirmed state changes or successful execution results. Transaction
-  senders can relay authorizations signed by other accounts.
-- `verified_7702_switches.csv` contains **end-of-block code/state snapshots**.
-  Multiple changes within a block may not be visible.
-- `transition_storage_classification.csv` compares **storage roots** and
-  static opcode counts. Equal nonempty roots indicate equal storage state at
-  the compared snapshots; they do not imply a collision.
-- The static opcode scan is not a full control-flow or storage-layout analysis.
-- `audit_entry_slots.py` observes **only slots 0–3** in four selected accounts.
-  Zero values do not prove empty account storage, nor does the scan exclude
-  collisions in mappings, dynamic arrays, or hashed/namespaced slots.
-- The historical fork tests change delegation **locally** to deliberately
-  constructed wallet implementations. They do not assert that mainnet users
-  made those migrations or that Coinbase/MetaMask were exploited.
+- `mainnet_7702_pilot.csv` lists **authorization tuples**. It is not a list of confirmed
+  state changes. A transaction sender can relay an authorization that someone else
+  signed.
+- `verified_7702_switches.csv` has **end-of-block snapshots** of code and state. If
+  several changes happen inside one block, they won't show up.
+- `transition_storage_classification.csv` compares **storage roots** and static opcode
+  counts. Equal nonempty roots mean the storage matched at the two snapshots. They don't
+  mean there was a collision.
+- The opcode scan is not a full control-flow or storage-layout analysis.
+- `audit_entry_slots.py` only looks at **slots 0 to 3** of four accounts. Zeros there
+  don't mean the account storage is empty, and the scan can't rule out collisions in
+  mappings, dynamic arrays or hashed slots.
+- For 0x0969, I read the slot key from short instruction windows, not a full
+  disassembly. I only traced one transaction, so I never exercised the other functions
+  of 0x0969.
+- The forked tests switch the delegation **locally** to wallet contracts I wrote. They
+  don't show that mainnet users made those migrations or that Coinbase or MetaMask were
+  exploited.

@@ -1,74 +1,80 @@
-# EIP-7702 Redelegation: Storage and Permission Security
+# EIP-7702 Redelegation: Storage and Permissions
 
-A graduate-level security study of persistent account state across
-EIP-7702 implementation changes, combining Foundry experiments,
-Ethereum Mainnet observations, and wallet architecture analysis.
+This is my project for CSCI-GA.3033-078 (Cryptocurrencies and Decentralized Ledgers) at NYU.
 
-## Research questions
+EIP-7702 lets a normal Ethereum account (an EOA) run smart contract code. If the
+account later switches to a different implementation, its storage stays exactly where
+it was. I wanted to find out what goes wrong when a new implementation reads storage
+that an old one wrote. To do that I wrote Foundry tests, looked at 300 blocks of
+Ethereum mainnet, and read through how Coinbase and MetaMask deal with the problem.
 
-- What happens when successive delegated implementations interpret
-  the same account storage differently?
-- Can old permissions or initialization state persist across redelegation?
-- Which mitigations reduce storage collisions and replay risks?
-- What state persistence and implementation switching can be
-  independently verified on Ethereum Mainnet?
+## What I wanted to find out
 
-## Project structure
+- What happens when two implementations read the same account storage differently?
+- Can old permissions or initialization state survive a redelegation?
+- Which defenses actually help against storage collisions and replay problems?
+- What can I really verify on mainnet about state persistence and implementation
+  switching?
 
-- `src/` — Experimental Solidity wallet implementations
-- `test/` — Controlled and historical-fork Foundry tests
-- `script/` — Authorization collection and empirical analysis
-- `research/` — Coinbase, MetaMask and Mainnet case studies
-- `results/` — Curated, reproducible analysis evidence
-- `docs/reproducibility.md` — Data pipeline, exact inputs/outputs and RPC requirements
+## Repo layout
 
-## Experimental results
+- `src/`: the wallet contracts I used in the experiments
+- `test/`: Foundry tests (some local, some fork mainnet)
+- `script/`: scripts I used to collect and analyze the mainnet data
+- `research/`: my notes on Coinbase, MetaMask and the mainnet pilot
+- `results/`: saved outputs from the scripts and tests
+- `docs/reproducibility.md`: script order, inputs, outputs and RPC requirements
 
-22 Foundry tests passing across four suites:
-- `RedelegationTest` (9): collisions, persistence, A-B-A and cleanup
+## Test results
+
+All 22 Foundry tests pass. They are split into four suites:
+
+- `RedelegationTest` (9): collisions, persistence, A to B to A, cleanup
 - `ImprovementsTest` (5): storage isolation, authorization and nonce interactions
-- `MainnetInformedMigrationTest` (3): historical fork and hypothetical migration
-- `ERC7779StudyTest` (5): append-only base registry, fail-closed compatibility policy,
-  nonce-preserving vs nonce-resetting cleanup, and unauthorized initialization
+- `MainnetInformedMigrationTest` (3): forked mainnet state and hypothetical migrations
+- `ERC7779StudyTest` (5): storage base registry, a compatibility check that fails
+  closed, cleanup that keeps the nonce vs cleanup that resets it, and unauthorized
+  initialization
 
-The ERC-7779 examples are **ERC-7779-inspired study implementations**,
-not a full compliance test or a study of deployed wallet vulnerabilities.
+The ERC-7779 tests run on my own study contracts, which follow the draft. They are not
+a full compliance test, and they say nothing about real wallets.
 
-The historical-fork experiments use real account state but test
-hypothetical destination implementations. They do not demonstrate
-an exploit in a deployed wallet.
+The forked tests start from real account state, but the implementations they migrate
+to are ones I made up. They do not show an exploit in a deployed wallet.
 
-## Ethereum Mainnet pilot
+## Mainnet pilot
 
-Sample: 300 consecutive blocks, 25,604,639–25,604,938.
+I looked at 300 consecutive blocks, 25,604,639 to 25,604,938. What I found:
 
 - 2,356 EIP-7702 authorization tuples
 - 1,834 distinct authorizing accounts
-- 12 accounts with verified changes between nonzero implementations
-- 16 verified nonzero implementation transitions
+- 12 accounts with verified switches between nonzero implementations
+- 16 verified transitions
 - 12 transitions with unchanged, nonempty storage roots
 - 2 transitions with unchanged, empty storage
 - 2 transitions where the storage root changed
 
-A sweeper-family case study confirms that persistent initialization
-state affected a subsequent setup operation. Historical execution
-replay produced an "Already initialized" revert, while the account's
-new EIP-7702 delegation remained applied.
+One sweeper-family case shows old state affecting a later setup call. When I replayed
+the transaction, `initialize` reverted with "Already initialized", but the account's
+new delegation stayed applied.
 
-No exploited mainnet cross-layout storage collision was established.
-These observations are not representative Ethereum-wide prevalence
-estimates.
+I also checked slots 0 to 3 for four accounts that switched through several delegates
+(15 observations in total). In all of them, slot 0 held a destination address plus a
+flag byte and never changed. Only one delegate (0x0969) laid out slot 0 differently
+from the sweeper family. The one call into that account while 0x0969 was active
+reverted before it read slot 0, so that overlap was never used. The call also ran with
+no caller check on its path. That is a different risk from storage layout, but it
+seemed worth noting.
 
-See `research/onchain_pilot.md` for detailed evidence and limitations.
+I did not find an exploited cross-layout collision on mainnet. The sample is small and
+clustered, so it can't tell us how common redelegation is on Ethereum overall.
 
-## Reproducing the tests
+The full evidence and limits are in `research/onchain_pilot.md`.
 
-Requirements:
-- Foundry (forge and cast)
-- Python 3 with pip
-- Ethereum archive RPC access for historical-fork tests
+## Running the tests
 
-Install dependencies after cloning:
+You need Foundry (`forge`, `cast`), Python 3, and an Ethereum archive RPC endpoint for
+the forked tests.
 
 ```bash
 git submodule update --init --recursive
@@ -78,27 +84,31 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` with your own Ethereum Mainnet RPC endpoint.
+Put your own mainnet RPC URL in `.env`, then run:
 
 ```bash
 source .env
 forge test --summary
 ```
 
-The mainnet-fork tests require historical state access from the configured RPC endpoint.
-For the exact mainnet collection and analysis sequence, input/output files,
-trace reproduction, and limited slot-level audit, see
-[`docs/reproducibility.md`](docs/reproducibility.md).
-Running the full collection again may consume substantial provider credits.
+The forked tests need historical state from the RPC endpoint. The script order, trace
+commands and slot check are in [`docs/reproducibility.md`](docs/reproducibility.md).
+Heads up: rerunning the whole collection can use a lot of provider credits.
 
-## Security scope
+## What this project does not claim
 
-- Mainnet observations are read-only.
-- Some observed activity is consistent with sweeper-contract behavior.
-- Persistent storage does not by itself imply a vulnerability.
-- Static opcode similarity does not prove common ownership.
-- Mainnet-informed migration examples are constructed scenarios.
-- No claim of exploitation of Coinbase or MetaMask wallets is made.
+- The mainnet part is read-only.
+- Some of the activity looks like sweeper contracts.
+- Persistent storage is not a vulnerability by itself.
+- Similar opcodes do not prove two contracts have the same owner.
+- The migration examples are constructed scenarios.
+- I am not claiming that Coinbase or MetaMask wallets were exploited.
+
+## AI assistance
+
+I used AI assistants to help draft parts of the code (the ERC-7779 study contracts and
+tests, and some scripts) and the docs, with my professor's permission. I ran the tests
+and scripts myself and checked the results.
 
 ## References
 
@@ -106,4 +116,4 @@ Running the full collection again may consume substantial provider credits.
 - ERC-7201: https://eips.ethereum.org/EIPS/eip-7201
 - ERC-7779: https://eips.ethereum.org/EIPS/eip-7779
 
-See the research documents for implementation-specific sources.
+The sources for the Coinbase and MetaMask notes are listed in `research/`.
