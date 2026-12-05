@@ -58,9 +58,12 @@ EIP-7702 authorization processing semantics.
 - The examined transitions include probable forwarding/sweeper activity.
 - No exploitable mainnet storage-collision vulnerability was established.
 - The historical code/storage snapshots are not exhaustive storage-layout
-  audits. Entry slots for accounts 0x7869..., 0x9501..., 0xd667... and
-  0x2b33... require additional slot-level inspection; even checking slots
-  0-3 cannot rule out collisions involving hashed slots or mappings.
+  audits. A read-only entry-slot check (results/entry_slot_audit.csv,
+  15 observations) of accounts 0x7869..., 0x9501..., 0xd667... and 0x2b33...
+  found slot 0 nonzero (flag byte plus 20-byte destination), slots 1-3 zero,
+  and slot 0 unchanged across 3-4 delegate changes per account. This covers
+  slots 0-3 only. It cannot rule out hashed-slot or mapping collisions, and
+  it does not show which intermediate delegates read slot 0.
 - Only the examined forwarding-family pair was assessed for compatible
   interpretation of its slot-0 destination field.
 - Synthetic Foundry tests establish possible failure modes, not
