@@ -1,141 +1,111 @@
 # Case Study 1: Coinbase EIP-7702 Proxy
 
-## 1. Source Information
+## 1. Source information
 
-Repository: https://github.com/base/eip-7702-proxy
-
-Commit:
-80a4cd29f2ec38764d733e61e9c99923eb3230e5
-
-Implementation: EIP7702Proxy
-Supporting contracts: NonceTracker, CoinbaseSmartWalletValidator
-
-Scope: Storage management, implementation changes,
-authorization, replay protection, and redelegation.
+- Repository: https://github.com/base/eip-7702-proxy
+- Commit: 80a4cd29f2ec38764d733e61e9c99923eb3230e5
+- Main contract: EIP7702Proxy
+- Supporting contracts: NonceTracker, CoinbaseSmartWalletValidator
+- Scope: I looked at storage management, implementation changes, authorization,
+  replay protection and redelegation.
 
 ## 2. Architecture
 
-The EOA delegates through EIP-7702 to EIP7702Proxy.
-
-The proxy uses an ERC-1967 implementation slot to select
-the wallet implementation. This means there are two
-separate levels of delegation:
+The EOA delegates through EIP-7702 to EIP7702Proxy. The proxy then uses an ERC-1967
+implementation slot to pick the wallet implementation. So there are two separate
+levels of delegation:
 
 1. EIP-7702: EOA -> EIP7702Proxy
 2. ERC-1967 proxy: EIP7702Proxy -> wallet implementation
 
-The first changes the EOA's delegation designator.
-The second changes the implementation selected by the proxy.
+The first one changes the EOA's delegation designator. The second one changes which
+implementation the proxy uses.
 
-## 3. Implementation Authorization
+## 3. Implementation authorization
 
 Source: src/EIP7702Proxy.sol, lines 74-109
-
 Function: setImplementation()
 
-The proxy constructs an authorization hash containing:
+The proxy builds an authorization hash from:
 
-- Type hash
-- Chain ID, or zero if cross-chain replay is enabled
-- Proxy identity
-- External nonce
-- Current implementation
-- New implementation
-- Hash of initialization calldata
-- Validator address
-- Signature expiry
+- the type hash
+- the chain ID, or zero if cross-chain replay is enabled
+- the proxy identity
+- an external nonce
+- the current implementation
+- the new implementation
+- a hash of the initialization calldata
+- the validator address
+- the signature expiry
 
-The recovered signer must match the delegated EOA address.
+The recovered signer has to match the delegated EOA address. After that, the contract
+upgrades the implementation, runs the optional initialization calldata, and validates
+the new state.
 
-The contract then upgrades the implementation, executes
-optional initialization calldata, and validates the new state.
+Security benefit: the signature ties the authorization to one specific account, one
+implementation transition and one initialization payload.
 
-Security benefit:
-The signature binds authorization to a specific account,
-implementation transition, and initialization payload.
+Limitation: cross-chain replay can be turned on explicitly, and the security also
+depends on which implementation and validator get chosen.
 
-Limitation:
-Cross-chain replay can be explicitly enabled. Security
-also depends on the chosen implementation and validator.
-
-## 4. Replay Protection
+## 4. Replay protection
 
 Source: src/NonceTracker.sol, lines 11-24
 
 The contract stores:
 
-mapping(address account => uint256 nonce) public nonces;
+    mapping(address account => uint256 nonce) public nonces;
 
-useNonce() increments the nonce associated with msg.sender.
+`useNonce()` increments the nonce for `msg.sender`. The nonce lives in the external
+NonceTracker contract, not in the delegated EOA's wallet storage.
 
-The nonce is stored in the external NonceTracker contract,
-rather than inside the delegated EOA's wallet storage.
+Security benefit: a storage collision inside the EOA can't directly overwrite the
+nonce that NonceTracker keeps.
 
-Security benefit:
-A storage collision inside the EOA cannot directly overwrite
-the nonce maintained by NonceTracker.
+How this compares to my experiment: my WalletACleanup keeps its nonce in slot 1, and
+WalletB uses slot 1 as adminActions. My testNonceCollisionInvalidatesCleanup shows how
+that incompatible layout can invalidate a signed cleanup.
 
-Comparison with our experiment:
-Our WalletACleanup stores its nonce in slot 1.
-WalletB uses slot 1 as adminActions.
+Limitation: the external tracker only protects signatures that actually use it. Other
+wallet-level permissions can still be hit by unrelated storage or authorization
+problems.
 
-Our testNonceCollisionInvalidatesCleanup demonstrates how
-this incompatible layout can invalidate a signed cleanup.
-
-Limitation:
-The external tracker specifically protects signatures that
-use it. Other wallet-level permissions may remain vulnerable
-to unrelated storage or authorization problems.
-
-## 5. State Validation
+## 5. State validation
 
 Sources:
 - src/EIP7702Proxy.sol, lines 103-109
-- src/validators/CoinbaseSmartWalletValidator.sol,
-  lines 25-30
+- src/validators/CoinbaseSmartWalletValidator.sol, lines 25-30
 
-After implementation initialization, the proxy invokes
-validateAccountState().
+After the implementation is initialized, the proxy calls `validateAccountState()`.
+CoinbaseSmartWalletValidator checks two things:
 
-The CoinbaseSmartWalletValidator checks:
+1. The selected implementation matches the supported Coinbase Smart Wallet
+   implementation.
+2. `nextOwnerIndex()` is nonzero, which means owner initialization happened.
 
-1. The selected implementation matches the supported
-   Coinbase Smart Wallet implementation.
-2. nextOwnerIndex() is nonzero, indicating owner
-   initialization has occurred.
+If both pass, the validator returns a success constant.
 
-The validator returns a success constant if both pass.
+Security benefit: the upgrade can be reverted if the resulting account doesn't meet
+the validator's expected conditions.
 
-Security benefit:
-The upgrade can be reverted when the resulting account
-does not meet the validator's expected conditions.
+Limitation: these checks don't prove there are no storage collisions, unexpected
+permissions or stale state. The guarantees depend on whichever validator is supplied.
 
-Limitation:
-These checks do not prove the absence of all storage
-collisions, unexpected permissions, or stale state.
-The validation guarantees depend on the supplied validator.
+## 6. Storage and redelegation
 
-## 6. Storage and Redelegation
+The proxy uses ERC-1967 implementation storage. The repository README says it
+supports A -> B -> A delegation patterns.
 
-The proxy uses ERC-1967 implementation storage.
+But changing the implementation doesn't generally mean every old wallet storage slot
+gets erased. The external nonce tracker is independent of the account's ordinary
+storage, but other wallet state needs its own analysis.
 
-The repository README describes support for A -> B -> A
-delegation patterns.
+Status: I identified the source-level mechanisms. I then checked the test coverage in
+section 11, and the tests I reviewed don't cover A -> B -> A cleanup.
 
-However, changing the implementation does not generally
-mean that every old wallet storage slot has been erased.
+## 7. Comparison with my prototype
 
-The external nonce tracker is independent of the account's
-ordinary storage, but other wallet state requires separate
-analysis.
-
-Status:
-Source-level mechanisms identified.
-Detailed A -> B -> A test coverage still needs review.
-
-## 7. Comparison with Our Prototype
-
-| Property | Our prototype | Coinbase proxy |
+| Property | My prototype | Coinbase proxy |
 | --- | --- | --- |
 | EIP-7702 support | Foundry Prague tests | EIP-7702 proxy |
 | Implementation selection | Direct A/B redelegation | ERC-1967 proxy |
@@ -143,63 +113,61 @@ Detailed A -> B -> A test coverage still needs review.
 | Upgrade signatures | Simplified account-bound signatures | Structured transition-specific hash |
 | Replay nonce | EOA storage slot 1 | External NonceTracker |
 | Post-upgrade checks | Test assertions | Configurable state validator |
-| Cleanup | Explicit local permission clearing | Implementation-specific; not universal |
+| Cleanup | Explicit local permission clearing | Implementation-specific, not universal |
 
-## 8. Critical Analysis
+## 8. Critical analysis
 
-Coinbase addresses several problems observed in our controlled
-experiments, particularly local nonce corruption, unauthorized
-implementation changes, and missing initialization.
+Coinbase handles several problems I saw in my controlled experiments, especially local
+nonce corruption, unauthorized implementation changes and missing initialization.
 
-Its architecture does not imply that arbitrary third-party wallet
-implementations can safely share or migrate all account storage.
+That doesn't mean arbitrary third-party wallet implementations can safely share or
+migrate all account storage.
 
-Important distinctions:
+Some distinctions I want to keep straight:
 
-- ERC-1967 is not equivalent to ERC-7201.
-- External nonce tracking does not eliminate stale permissions.
-- The validator verifies selected invariants, not all storage.
-- Proxy implementation changes differ from EIP-7702 redelegation.
-- A successful audit does not prove the absence of every bug.
+- ERC-1967 is not the same thing as ERC-7201.
+- External nonce tracking doesn't remove stale permissions.
+- The validator checks selected invariants, not all storage.
+- A proxy implementation change is different from an EIP-7702 redelegation.
+- A clean audit doesn't prove there are no bugs.
 
-We have not identified an exploitable vulnerability in Coinbase.
+I haven't found an exploitable vulnerability in Coinbase.
 
-## 9. Tests and Audits
+## 9. Tests and audits
 
-Repository test directory: test/
-Audit directory: audits/
+- Repository test directory: test/
+- Audit directory: audits/
 
-Available audit reports:
+Audit reports available:
 - Cantina-February-2025.pdf
 - Cantina-March-2025.pdf
 - Cantina-Competition-April-2025.pdf
 
-Pending:
-- Identify tests covering nonce replay.
-- Identify tests covering invalid initialization.
-- Identify A -> B -> A test cases.
-- Examine audit findings and their resolution status.
-- Record what remains untested or uncertain.
+What I set out to do here, and where it ended up:
+- Identify tests covering nonce replay: done in section 11.
+- Identify tests covering invalid initialization: done in section 11.
+- Identify A -> B -> A test cases: done in section 11 (no comprehensive cleanup test).
+- Examine audit findings and their resolution status: done in section 12.
+- Record what remains untested or uncertain: see sections 11 and 15.
 
-Do not interpret missing tests as proof of a vulnerability.
+Missing tests are not proof of a vulnerability.
 
-## 10. Research Relevance
+## 10. Research relevance
 
-This implementation provides a real-world comparison for
-our controlled EIP-7702 storage-collision experiments.
+This implementation gives me a real-world comparison for my controlled EIP-7702
+storage-collision experiments.
 
-Main question:
-How do storage isolation, external replay-protection state,
-and post-upgrade validation interact during wallet migration?
+Main question: how do storage isolation, external replay-protection state and
+post-upgrade validation interact during a wallet migration?
 
-The analysis is preliminary until tests and audits are reviewed.
+I wrote this section before the reviews in sections 11 and 12. The analysis is still
+preliminary, because I haven't run Coinbase's test suite myself.
 
-## 11. Test Coverage Review
+## 11. Test coverage review
 
-Reviewed at commit:
-80a4cd29f2ec38764d733e61e9c99923eb3230e5
+Reviewed at commit: 80a4cd29f2ec38764d733e61e9c99923eb3230e5
 
-### Signature and Replay Protection
+### Signature and replay protection
 
 Source: test/EIP7702Proxy/setImplementation.t.sol
 
@@ -213,10 +181,10 @@ Relevant tests:
 - test_reverts_whenSignatureReplayedWithDifferentValidator
 - test_reverts_whenPastSignatureExpiry
 
-These tests exercise replay prevention, transition-specific
-authorization, parameter binding, and signature expiry.
+These tests cover replay prevention, transition-specific authorization, parameter
+binding and signature expiry.
 
-### External Nonce Tracking
+### External nonce tracking
 
 Source: test/NonceTracker.t.sol
 
@@ -226,10 +194,10 @@ Relevant tests:
 - test_nonces_maintainsCorrectNonce_afterMultipleIncrements
 - test_nonces_tracksNoncesIndependently_forDifferentAccounts
 
-These tests check initialization, increments, and separation
-between account nonce entries.
+These check initialization, increments, and that different accounts have separate nonce
+entries.
 
-### State Validation and Implementation Changes
+### State validation and implementation changes
 
 Sources:
 - test/EIP7702Proxy/setImplementation.t.sol
@@ -243,25 +211,24 @@ Relevant tests:
 - test_continues_delegating_afterUpgrade
 - test_reverts_whenWalletHasNoOwners
 
-These tests exercise implementation transitions and specific
-post-upgrade validation conditions.
+These cover implementation transitions and specific post-upgrade validation
+conditions.
 
-The reviewed test excerpts do not establish comprehensive
-A -> B -> A cleanup or arbitrary storage-migration safety.
+The test excerpts I reviewed don't establish comprehensive A -> B -> A cleanup or safe
+arbitrary storage migration.
 
-Test names and inspected source provide evidence of intended
-coverage. This review does not independently execute Coinbase's
-full upstream test suite.
+The test names and the source I read show what the tests are meant to cover. I didn't
+run Coinbase's full upstream test suite.
 
-## 12. Historical Security Audit Review
+## 12. Historical security audit review
 
 Audits:
 - Cantina-February-2025.pdf
 - Cantina-March-2025.pdf
 - Cantina-Competition-April-2025.pdf
 
-These reports review historical revisions. Their findings
-must not automatically be treated as present-day vulnerabilities.
+These reports review older revisions. Their findings shouldn't automatically be treated
+as present-day vulnerabilities.
 
 ### February 2025
 
@@ -275,26 +242,21 @@ Reported:
 
 Relevant findings:
 
-HIGH: Reusable initialization signatures could force a wallet
-back to an earlier implementation after migration.
+HIGH: Reusable initialization signatures could force a wallet back to an earlier
+implementation after migration.
+Resolution: Coinbase added external nonce tracking. Cantina marked the fix verified.
 
-Resolution: Coinbase added external nonce tracking.
-Cantina marked the fix verified.
+MEDIUM: A generic ERC-7201 initialization namespace could conflict with another
+implementation that used the same identifier.
+Resolution: Coinbase removed the initialization flag. Cantina marked this finding fixed.
 
-MEDIUM: A generic ERC-7201 initialization namespace could
-conflict with another implementation using the same identifier.
+LOW: Redelegating to another ERC-1967 proxy could reuse old implementation-slot state
+and bypass proxy assumptions.
+Resolution: mitigation through off-chain monitoring and recovery was discussed, and
+important limitations were acknowledged.
 
-Resolution: Coinbase removed the initialization flag.
-Cantina marked this finding fixed.
-
-LOW: Redelegation to another ERC-1967 proxy could reuse
-old implementation-slot state and bypass proxy assumptions.
-
-Resolution: Discussed mitigation through off-chain monitoring
-and recovery. Important limitations remained acknowledged.
-
-Other findings concerned ERC-1271 signature behavior,
-receive-function compatibility, and signature formatting.
+The other findings were about ERC-1271 signature behavior, receive-function
+compatibility and signature formatting.
 
 ### March 2025
 
@@ -304,19 +266,16 @@ Reported:
 - 1 low
 - 3 informational
 
-LOW: The chosen validator might not enforce invariants
-appropriate to the selected implementation.
+LOW: The chosen validator might not enforce invariants that fit the selected
+implementation.
+Resolution: implementation-specific validation and a success magic value were added.
+Cantina marked it fixed.
 
-Resolution: Implementation-specific validation and a
-success magic value were added. Cantina marked it fixed.
+INFORMATIONAL: Cross-chain signatures need compatible nonce sequences, implementation
+histories and addresses.
+Resolution: acknowledged. Cross-chain signing stayed available as an explicit option.
 
-INFORMATIONAL: Cross-chain signatures require compatible
-nonce sequences, implementation histories, and addresses.
-
-Resolution: Acknowledged. Cross-chain signing remained
-available as an explicit option.
-
-### April 2025 Competition
+### April 2025 competition
 
 Competition: March 20-25, 2025
 Report: April 13, 2025
@@ -326,86 +285,63 @@ Reported:
 - 2 low
 - 5 informational
 
-The report details the two medium findings.
+The report gives details for the two medium findings.
 
-MEDIUM: Chain-agnostic signatures assume that referenced
-contracts at the same addresses are trustworthy across chains.
+MEDIUM: Chain-agnostic signatures assume that the contracts they reference at the same
+addresses are trustworthy across chains. This can fail if an address resolves to
+different code, or to different trust assumptions, on another chain. The repository I
+checked out describes deterministic deployments, but that doesn't establish universal
+cross-chain safety.
 
-This can fail if addresses resolve to different code or
-different trust assumptions on other chains.
+MEDIUM: Upgrade signatures had no expiration check in the audited historical revision.
+What I see in the current source: `EIP7702Proxy.setImplementation()` takes an expiry
+parameter and reverts if `block.timestamp >= expiry`. So the expiry issue is addressed
+in the source I examined.
 
-The checked-out repository describes deterministic deployments,
-but this does not establish universal cross-chain safety.
+The low and informational findings from the competition are counted here, but the
+report doesn't list their details.
 
-MEDIUM: Upgrade signatures had no expiration check in the
-audited historical revision.
+## 13. Comparison with my research experiments
 
-Current-source observation:
-EIP7702Proxy.setImplementation() includes an expiry
-parameter and reverts if block.timestamp >= expiry.
-
-The expiry issue is therefore addressed in the examined source.
-
-The competition report's low and informational findings
-are counted here, but their details are not enumerated
-in that report.
-
-## 13. Comparison with Our Research Experiments
-
-Experiment: A -> B -> A stale permissions
-Audit connection: February high-severity initialization replay.
-
-Experiment: ERC-7201 storage isolation
-Audit connection: February generic-namespace collision concern.
-
-Experiment: Nonce collision invalidates cleanup signature
-Audit connection: Coinbase's external NonceTracker mitigation.
-
-Experiment: Authenticated initialization
-Audit connection: Signature binding, expiry, and replay tests.
-
-Experiment: Different implementation storage layouts
-Audit connection: Redelegation into another ERC-1967 proxy.
+- Experiment: A -> B -> A stale permissions.
+  Audit connection: the February high-severity initialization replay.
+- Experiment: ERC-7201 storage isolation.
+  Audit connection: the February generic-namespace collision concern.
+- Experiment: nonce collision invalidates the cleanup signature.
+  Audit connection: Coinbase's external NonceTracker mitigation.
+- Experiment: authenticated initialization.
+  Audit connection: signature binding, expiry and replay tests.
+- Experiment: different implementation storage layouts.
+  Audit connection: redelegation into another ERC-1967 proxy.
 
 These are related mechanisms, not identical attack traces.
 
-## 14. Preliminary Research Conclusions
+## 14. Preliminary conclusions
 
-1. Storage persistence creates risks beyond direct slot
-   collisions, including initialization replay and stale state.
+1. Storage persistence creates risks beyond direct slot collisions, including
+   initialization replay and stale state.
+2. ERC-7201 reduces accidental layout collisions when the namespaces are chosen and
+   implemented correctly.
+3. External replay-protection storage can keep upgrade nonces safe from arbitrary
+   changes to EOA-local storage.
+4. Post-upgrade validation is useful, but it only enforces the checks the selected
+   validator implements.
+5. Signature-based implementation transitions need context binding, replay protection
+   and a sensible expiry.
+6. You can't infer compatibility between different wallet implementations from ERC-1967
+   or ERC-7201 alone.
+7. My experiments reproduce selected failure mechanisms. They are not previously
+   undisclosed Coinbase vulnerabilities.
 
-2. ERC-7201 reduces accidental layout collisions when
-   namespaces are chosen and implemented correctly.
+## 15. Remaining questions
 
-3. External replay-protection storage can isolate upgrade
-   nonces from arbitrary mutations to EOA-local storage.
-
-4. Post-upgrade validation is useful but only enforces
-   the checks implemented by the selected validator.
-
-5. Signature-based implementation transitions need
-   context binding, replay protection, and appropriate expiry.
-
-6. Compatibility between different wallet implementations
-   cannot be inferred from either ERC-1967 or ERC-7201 alone.
-
-7. Our experiments reproduce selected failure mechanisms,
-   not previously undisclosed Coinbase vulnerabilities.
-
-## 15. Remaining Questions
-
-- What happens to implementation-specific permission mappings
-  after a genuine EIP-7702 A -> B -> A redelegation?
-
+- What happens to implementation-specific permission mappings after a real EIP-7702
+  A -> B -> A redelegation?
 - Can cleanup mechanisms leave stale access-control state?
-
-- Which wallet implementations expose ERC-7779-style
-  migration hooks or historical storage-base information?
-
-- How frequently does redelegation between distinct
-  implementations actually occur on-chain?
-
+- Which wallet implementations expose ERC-7779-style migration hooks or historical
+  storage-base information?
+- How often does redelegation between different implementations actually happen
+  on-chain? (My 300-block mainnet pilot only gives a small, clustered sample.)
 - Which protections depend on off-chain wallet software?
 
-These questions will guide subsequent case studies.
-
+These questions guided my other case studies.
