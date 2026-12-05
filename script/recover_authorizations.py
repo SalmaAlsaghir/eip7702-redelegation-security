@@ -69,7 +69,10 @@ authorizations = tx["authorizationList"]
 print("Block:", int(tx["blockNumber"], 16))
 print("Transaction:", TX_HASH)
 print("Transaction sender:", tx["from"])
-print("Receipt status:", int(receipt["status"], 16) if receipt else "Unavailable (RPC returned null)")
+print(
+    "Receipt status:",
+    int(receipt["status"], 16) if receipt else "Unavailable (RPC returned null)"
+)
 print("Authorization tuples:", len(authorizations))
 
 for i, auth in enumerate(authorizations, start=1):

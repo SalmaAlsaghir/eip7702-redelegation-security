@@ -3,9 +3,9 @@ pragma solidity ^0.8.20;
 
 import "forge-std/Test.sol";
 
-// Hypothetical unsafe wallet, NOT a deployed wallet.
+// hypothetical unsafe wallet, not a deployed wallet.
 contract HypotheticalUnsafeWallet {
-    address public owner; // Storage slot 0
+    address public owner; // storage slot 0
 
     function protectedAction() external view returns (bool) {
         require(msg.sender == owner, "not owner");
@@ -13,24 +13,17 @@ contract HypotheticalUnsafeWallet {
     }
 }
 
-// Hypothetical namespaced wallet, NOT Coinbase/MetaMask.
+// hypothetical namespaced wallet, not coinbase/metamask.
 contract HypotheticalNamespacedWallet {
     struct Layout {
         address owner;
     }
 
-    function _layout()
-        internal
-        pure
-        returns (Layout storage l)
-    {
-        uint256 base = uint256(
-            keccak256("crypto.project.namespaced.wallet")
-        );
+    function _layout() internal pure returns (Layout storage l) {
+        uint256 base = uint256(keccak256("crypto.project.namespaced.wallet"));
 
         bytes32 slot = bytes32(
-            uint256(keccak256(abi.encode(base - 1)))
-                & ~uint256(0xff)
+            uint256(keccak256(abi.encode(base - 1))) & ~uint256(0xff)
         );
 
         assembly {
@@ -63,14 +56,9 @@ contract MainnetInformedMigrationTest is Test {
     bytes32 expectedSlot;
 
     function setUp() public {
-        vm.createSelectFork(
-            vm.envString("ALCHEMY_RPC_URL"),
-            HISTORICAL_BLOCK
-        );
+        vm.createSelectFork(vm.envString("ALCHEMY_RPC_URL"), HISTORICAL_BLOCK);
 
-        expectedSlot = bytes32(
-            uint256(uint160(DESTINATION)) | (uint256(1) << 160)
-        );
+        expectedSlot = bytes32(uint256(uint160(DESTINATION)) | (uint256(1) << 160));
     }
 
     function testHistoricalMainnetState() public {
@@ -83,41 +71,28 @@ contract MainnetInformedMigrationTest is Test {
     }
 
     function testHypotheticalUnsafeMigration() public {
-        HypotheticalUnsafeWallet wallet =
-            new HypotheticalUnsafeWallet();
+        HypotheticalUnsafeWallet wallet = new HypotheticalUnsafeWallet();
 
-        // Hypothetical redelegation; affects the local fork only.
-        vm.etch(
-            AUTHORITY,
-            abi.encodePacked(hex"ef0100", address(wallet))
-        );
+        // hypothetical redelegation; affects the local fork only.
+        vm.etch(AUTHORITY, abi.encodePacked(hex"ef0100", address(wallet)));
 
-        // The forwarding destination becomes the wallet owner.
+        // the forwarding destination becomes the wallet owner.
         assertEq(HypotheticalUnsafeWallet(AUTHORITY).owner(), DESTINATION);
 
         vm.prank(DESTINATION);
-        assertTrue(
-            HypotheticalUnsafeWallet(AUTHORITY).protectedAction()
-        );
+        assertTrue(HypotheticalUnsafeWallet(AUTHORITY).protectedAction());
 
-        // Existing slot remains untouched.
+        // existing slot remains untouched.
         assertEq(vm.load(AUTHORITY, bytes32(0)), expectedSlot);
     }
 
     function testHypotheticalNamespacedMigration() public {
-        HypotheticalNamespacedWallet wallet =
-            new HypotheticalNamespacedWallet();
+        HypotheticalNamespacedWallet wallet = new HypotheticalNamespacedWallet();
 
-        vm.etch(
-            AUTHORITY,
-            abi.encodePacked(hex"ef0100", address(wallet))
-        );
+        vm.etch(AUTHORITY, abi.encodePacked(hex"ef0100", address(wallet)));
 
-        // The old forwarding destination is NOT inherited as owner.
-        assertEq(
-            HypotheticalNamespacedWallet(AUTHORITY).owner(),
-            address(0)
-        );
+        // the old forwarding destination is not inherited as owner.
+        assertEq(HypotheticalNamespacedWallet(AUTHORITY).owner(), address(0));
 
         vm.prank(DESTINATION);
         vm.expectRevert("not owner");

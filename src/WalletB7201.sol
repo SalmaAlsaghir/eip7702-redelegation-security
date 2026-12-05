@@ -9,8 +9,9 @@ contract WalletB7201 {
     }
 
     function storageLocation() public pure returns (bytes32) {
-        return
-            keccak256(abi.encode(uint256(keccak256(bytes("crypto.project.walletB7201"))) - 1)) & ~bytes32(uint256(0xff));
+        return keccak256(
+            abi.encode(uint256(keccak256(bytes("crypto.project.walletB7201"))) - 1)
+        ) & ~bytes32(uint256(0xff));
     }
 
     function _getStorage() private pure returns (WalletStorage storage data) {
@@ -35,7 +36,9 @@ contract WalletB7201 {
         require(data.admin == address(0), "Already initialized");
         require(newAdmin != address(0), "Invalid admin");
 
-        bytes32 message = keccak256(abi.encode("WalletB7201:initialize", block.chainid, address(this), newAdmin));
+        bytes32 message = keccak256(
+            abi.encode("WalletB7201:initialize", block.chainid, address(this), newAdmin)
+        );
 
         require(ecrecover(message, v, r, s) == address(this), "Invalid signature");
 

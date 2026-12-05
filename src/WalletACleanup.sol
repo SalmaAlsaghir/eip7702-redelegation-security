@@ -9,8 +9,9 @@ contract WalletACleanup {
         require(authorizedSigner == address(0), "Already initialized");
         require(signer != address(0), "Invalid signer");
 
-        bytes32 message =
-            keccak256(abi.encode("WalletACleanup:initialize", block.chainid, address(this), signer, nonce));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:initialize", block.chainid, address(this), signer, nonce)
+        );
 
         require(ecrecover(message, v, r, s) == address(this), "Invalid signature");
 
@@ -26,7 +27,9 @@ contract WalletACleanup {
     function cleanup(uint8 v, bytes32 r, bytes32 s) external {
         require(authorizedSigner != address(0), "Not initialized");
 
-        bytes32 message = keccak256(abi.encode("WalletACleanup:cleanup", block.chainid, address(this), nonce));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:cleanup", block.chainid, address(this), nonce)
+        );
 
         require(ecrecover(message, v, r, s) == address(this), "Invalid signature");
 

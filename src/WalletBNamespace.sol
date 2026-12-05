@@ -16,7 +16,9 @@ contract WalletBNamespace {
         require(admin() == address(0), "Already initialized");
         require(newAdmin != address(0), "Invalid admin");
 
-        bytes32 message = keccak256(abi.encode("WalletBNamespace:initialize", block.chainid, address(this), newAdmin));
+        bytes32 message = keccak256(
+            abi.encode("WalletBNamespace:initialize", block.chainid, address(this), newAdmin)
+        );
 
         require(ecrecover(message, v, r, s) == address(this), "Invalid signature");
 

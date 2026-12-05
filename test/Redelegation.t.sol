@@ -41,7 +41,9 @@ contract RedelegationTest is Test {
     function initializeCleanupWallet() internal {
         uint256 currentNonce = WalletACleanup(alice).nonce();
 
-        bytes32 message = keccak256(abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, currentNonce));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, currentNonce)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
@@ -51,7 +53,9 @@ contract RedelegationTest is Test {
     function cleanupSigner() internal {
         uint256 currentNonce = WalletACleanup(alice).nonce();
 
-        bytes32 message = keccak256(abi.encode("WalletACleanup:cleanup", block.chainid, alice, currentNonce));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:cleanup", block.chainid, alice, currentNonce)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
@@ -59,25 +63,25 @@ contract RedelegationTest is Test {
     }
 
     function testStorageCollision() public {
-        // Step 1: Alice delegates to Wallet A.
+        // step 1: alice delegates to wallet a.
         delegateTo(address(walletA));
 
-        // Step 2: Alice authorizes Bob.
+        // step 2: alice authorizes bob.
         initializeWalletA();
 
         assertEq(WalletA(alice).authorizedSigner(), bob);
 
-        // Bob is allowed to perform a limited action.
+        // bob is allowed to perform a limited action.
         vm.prank(bob);
         WalletA(alice).limitedAction();
 
-        // Step 3: Alice changes her delegation to Wallet B.
+        // step 3: alice changes her delegation to wallet b.
         delegateTo(address(walletB));
 
-        // The old value in slot 0 is now interpreted as admin.
+        // the old value in slot 0 is now interpreted as admin.
         assertEq(WalletB(alice).admin(), bob);
 
-        // Bob can now perform an admin-only action.
+        // bob can now perform an admin-only action.
         vm.prank(bob);
         WalletB(alice).adminAction();
 
@@ -88,13 +92,13 @@ contract RedelegationTest is Test {
         delegateTo(address(walletA));
         initializeWalletA();
 
-        // Move to B.
+        // move to b.
         delegateTo(address(walletB));
 
-        // Move back to A.
+        // move back to a.
         delegateTo(address(walletA));
 
-        // Bob's old permission is still stored.
+        // bob's old permission is still stored.
         assertEq(WalletA(alice).authorizedSigner(), bob);
 
         vm.prank(bob);
@@ -106,7 +110,7 @@ contract RedelegationTest is Test {
 
         bytes32 message = keccak256(abi.encode("WalletA:initialize", block.chainid, alice, bob));
 
-        // Bob cannot initialize Alice's wallet using Bob's key.
+        // bob cannot initialize alice's wallet using bob's key.
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xB0B, message);
 
         vm.expectRevert("Invalid signature");
@@ -114,107 +118,109 @@ contract RedelegationTest is Test {
     }
 
     function testStoragePersistence() public {
-        // Delegate to Wallet A and initialize Bob as signer.
+        // delegate to wallet a and initialize bob as signer.
         delegateTo(address(walletA));
         initializeWalletA();
 
         bytes32 slot = bytes32(uint256(0));
 
-        // Check Alice's storage after using Wallet A.
+        // check alice's storage after using wallet a.
         bytes32 before = vm.load(alice, slot);
         assertEq(address(uint160(uint256(before))), bob);
 
-        // Switch to Wallet B.
+        // switch to wallet b.
         delegateTo(address(walletB));
 
-        // Alice's storage should not change.
+        // alice's storage should not change.
         bytes32 afterB = vm.load(alice, slot);
         assertEq(afterB, before);
 
-        // Switch back to Wallet A.
+        // switch back to wallet a.
         delegateTo(address(walletA));
 
         bytes32 afterA = vm.load(alice, slot);
         assertEq(afterA, before);
 
-        // The implementation contracts have separate storage.
+        // the implementation contracts have separate storage.
         assertEq(vm.load(address(walletA), slot), bytes32(0));
         assertEq(vm.load(address(walletB), slot), bytes32(0));
     }
 
     function testNamespacedStorage() public {
-        // Alice starts with Wallet A.
+        // alice starts with wallet a.
         delegateTo(address(walletA));
         initializeWalletA();
 
-        // Bob is stored in Alice's slot 0.
+        // bob is stored in alice's slot 0.
         assertEq(WalletA(alice).authorizedSigner(), bob);
 
-        // Switch to the namespaced version of Wallet B.
+        // switch to the namespaced version of wallet b.
         WalletBNamespace safeWallet = new WalletBNamespace();
         delegateTo(address(safeWallet));
 
-        // Bob remains in slot 0, but he is not the admin.
+        // bob remains in slot 0, but he is not the admin.
         assertEq(address(uint160(uint256(vm.load(alice, bytes32(uint256(0)))))), bob);
 
         assertEq(WalletBNamespace(alice).admin(), address(0));
 
-        // Bob cannot perform the admin action.
+        // bob cannot perform the admin action.
         vm.prank(bob);
         vm.expectRevert("Not admin");
         WalletBNamespace(alice).adminAction();
     }
 
     function testNamespacedAdminInitialization() public {
-        // First use Wallet A to authorize Bob.
+        // first use wallet a to authorize bob.
         delegateTo(address(walletA));
         initializeWalletA();
 
-        // Move to the namespaced Wallet B.
+        // move to the namespaced wallet b.
         WalletBNamespace safeWallet = new WalletBNamespace();
         delegateTo(address(safeWallet));
 
-        // Charlie will be the new legitimate administrator.
+        // charlie will be the new legitimate administrator.
         address charlie = address(0xC0FFEE);
 
-        bytes32 message = keccak256(abi.encode("WalletBNamespace:initialize", block.chainid, alice, charlie));
+        bytes32 message = keccak256(
+            abi.encode("WalletBNamespace:initialize", block.chainid, alice, charlie)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
-        // Initialize with Alice's authorization.
+        // initialize with alice's authorization.
         WalletBNamespace(alice).initializeAdmin(charlie, v, r, s);
 
         assertEq(WalletBNamespace(alice).admin(), charlie);
 
-        // Bob should not have admin privileges.
+        // bob should not have admin privileges.
         vm.prank(bob);
         vm.expectRevert("Not admin");
         WalletBNamespace(alice).adminAction();
 
-        // Charlie should have admin privileges.
+        // charlie should have admin privileges.
         vm.prank(charlie);
         assertTrue(WalletBNamespace(alice).adminAction());
 
-        // Wallet A's old storage remains unchanged.
+        // wallet a's old storage remains unchanged.
         assertEq(address(uint160(uint256(vm.load(alice, bytes32(uint256(0)))))), bob);
     }
 
     function testPermissionReturnsWithoutCleanup() public {
-        // Start with Wallet A.
+        // start with wallet a.
         delegateTo(address(cleanupWallet));
         initializeCleanupWallet();
 
         vm.prank(bob);
         assertTrue(WalletACleanup(alice).limitedAction());
 
-        // Switch to the namespaced Wallet B.
+        // switch to the namespaced wallet b.
         WalletBNamespace safeWallet = new WalletBNamespace();
         delegateTo(address(safeWallet));
 
-        // Switch back without cleaning up.
+        // switch back without cleaning up.
         delegateTo(address(cleanupWallet));
 
-        // Bob still has his old permission.
+        // bob still has his old permission.
         assertEq(WalletACleanup(alice).authorizedSigner(), bob);
 
         vm.prank(bob);
@@ -225,23 +231,23 @@ contract RedelegationTest is Test {
         delegateTo(address(cleanupWallet));
         initializeCleanupWallet();
 
-        // Alice revokes Bob before redelegating.
+        // alice revokes bob before redelegating.
         cleanupSigner();
 
         assertEq(WalletACleanup(alice).authorizedSigner(), address(0));
 
         assertEq(WalletACleanup(alice).nonce(), 2);
 
-        // Switch to Wallet B and back.
+        // switch to wallet b and back.
         WalletBNamespace safeWallet = new WalletBNamespace();
 
         delegateTo(address(safeWallet));
         delegateTo(address(cleanupWallet));
 
-        // Bob's authorization is still cleared.
+        // bob's authorization is still cleared.
         assertEq(WalletACleanup(alice).authorizedSigner(), address(0));
 
-        // Replay-protection state also survived.
+        // replay-protection state also survived.
         assertEq(WalletACleanup(alice).nonce(), 2);
 
         vm.prank(bob);
@@ -252,23 +258,25 @@ contract RedelegationTest is Test {
     function testOldSignatureCannotBeReplayed() public {
         delegateTo(address(cleanupWallet));
 
-        // Save Alice's original initialization signature.
-        bytes32 message = keccak256(abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, uint256(0)));
+        // save alice's original initialization signature.
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, uint256(0))
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
-        // Initialize Bob's permission.
+        // initialize bob's permission.
         WalletACleanup(alice).initialize(bob, v, r, s);
 
-        // Alice revokes Bob.
+        // alice revokes bob.
         cleanupSigner();
 
-        // Simulate leaving and returning to this implementation.
+        // simulate leaving and returning to this implementation.
         WalletBNamespace safeWallet = new WalletBNamespace();
         delegateTo(address(safeWallet));
         delegateTo(address(cleanupWallet));
 
-        // The original signature is no longer valid.
+        // the original signature is no longer valid.
         vm.expectRevert("Invalid signature");
         WalletACleanup(alice).initialize(bob, v, r, s);
 
@@ -276,7 +284,7 @@ contract RedelegationTest is Test {
 
         assertEq(WalletACleanup(alice).nonce(), 2);
 
-        // A fresh authorization is still possible.
+        // a fresh authorization is still possible.
         initializeCleanupWallet();
 
         assertEq(WalletACleanup(alice).authorizedSigner(), bob);

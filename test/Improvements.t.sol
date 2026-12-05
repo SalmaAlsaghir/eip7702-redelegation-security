@@ -46,7 +46,9 @@ contract ImprovementsTest is Test {
     function initializeCleanupWallet() internal {
         uint256 currentNonce = WalletACleanup(alice).nonce();
 
-        bytes32 message = keccak256(abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, currentNonce));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:initialize", block.chainid, alice, bob, currentNonce)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
@@ -57,28 +59,30 @@ contract ImprovementsTest is Test {
         delegateTo(address(walletA));
         initializeA();
 
-        // Bob is stored in slot 0.
+        // bob is stored in slot 0.
         bytes32 slot0 = vm.load(alice, bytes32(uint256(0)));
         assertEq(slot0, bytes32(uint256(uint160(bob))));
 
-        // Redelegate to the ERC-7201 wallet.
+        // redelegate to the erc-7201 wallet.
         delegateTo(address(wallet7201));
 
-        // Bob must not inherit administrator access.
+        // bob must not inherit administrator access.
         assertEq(WalletB7201(alice).admin(), address(0));
 
         vm.prank(bob);
         vm.expectRevert("Not admin");
         WalletB7201(alice).adminAction();
 
-        // Alice explicitly appoints Charlie.
-        bytes32 message = keccak256(abi.encode("WalletB7201:initialize", block.chainid, alice, charlie));
+        // alice explicitly appoints charlie.
+        bytes32 message = keccak256(
+            abi.encode("WalletB7201:initialize", block.chainid, alice, charlie)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, message);
 
         WalletB7201(alice).initializeAdmin(charlie, v, r, s);
 
-        // Charlie can perform the same state-changing
+        // charlie can perform the same state-changing
         // administrative action used in the vulnerable wallet.
         vm.prank(charlie);
         WalletB7201(alice).adminAction();
@@ -86,10 +90,10 @@ contract ImprovementsTest is Test {
         assertEq(WalletB7201(alice).admin(), charlie);
         assertEq(WalletB7201(alice).adminActions(), 1);
 
-        // Bob's original storage remains untouched.
+        // bob's original storage remains untouched.
         assertEq(vm.load(alice, bytes32(uint256(0))), slot0);
 
-        // Inspect the actual ERC-7201 storage root.
+        // inspect the actual erc-7201 storage root.
         bytes32 root = WalletB7201(alice).storageLocation();
 
         assertTrue(root != bytes32(0));
@@ -99,47 +103,51 @@ contract ImprovementsTest is Test {
     }
 
     function testNonceCollisionInvalidatesCleanup() public {
-        // Start with the cleanup-capable wallet.
+        // start with the cleanup-capable wallet.
         delegateTo(address(cleanupWallet));
         initializeCleanupWallet();
 
         assertEq(WalletACleanup(alice).nonce(), 1);
 
-        // Alice signs cleanup using nonce 1.
-        bytes32 oldMessage = keccak256(abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(1)));
+        // alice signs cleanup using nonce 1.
+        bytes32 oldMessage = keccak256(
+            abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(1))
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(aliceKey, oldMessage);
 
-        // Redelegate to the vulnerable Wallet B.
+        // redelegate to the vulnerable wallet b.
         delegateTo(address(walletB));
 
-        // Bob is interpreted as admin from slot 0.
+        // bob is interpreted as admin from slot 0.
         assertEq(WalletB(alice).admin(), bob);
 
-        // Wallet B interprets slot 1 as adminActions.
+        // wallet b interprets slot 1 as adminactions.
         assertEq(WalletB(alice).adminActions(), 1);
 
         vm.prank(bob);
         WalletB(alice).adminAction();
 
-        // Wallet B has now changed slot 1 to 2.
+        // wallet b has now changed slot 1 to 2.
         assertEq(WalletB(alice).adminActions(), 2);
 
-        // Return to the cleanup wallet.
+        // return to the cleanup wallet.
         delegateTo(address(cleanupWallet));
 
-        // The cleanup wallet reads the same slot as its nonce.
+        // the cleanup wallet reads the same slot as its nonce.
         assertEq(WalletACleanup(alice).nonce(), 2);
 
-        // Alice's previously signed cleanup is invalid.
+        // alice's previously signed cleanup is invalid.
         vm.expectRevert("Invalid signature");
         WalletACleanup(alice).cleanup(v, r, s);
 
-        // Bob's permission is still active.
+        // bob's permission is still active.
         assertEq(WalletACleanup(alice).authorizedSigner(), bob);
 
-        // A fresh signature using nonce 2 succeeds.
-        bytes32 newMessage = keccak256(abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(2)));
+        // a fresh signature using nonce 2 succeeds.
+        bytes32 newMessage = keccak256(
+            abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(2))
+        );
 
         (v, r, s) = vm.sign(aliceKey, newMessage);
 
@@ -154,9 +162,11 @@ contract ImprovementsTest is Test {
         delegateTo(address(cleanupWallet));
         initializeCleanupWallet();
 
-        bytes32 message = keccak256(abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(1)));
+        bytes32 message = keccak256(
+            abi.encode("WalletACleanup:cleanup", block.chainid, alice, uint256(1))
+        );
 
-        // Sign with a key that does not belong to Alice.
+        // sign with a key that does not belong to alice.
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xB0B, message);
 
         vm.expectRevert("Invalid signature");
@@ -169,7 +179,9 @@ contract ImprovementsTest is Test {
     function testUnauthorizedERC7201InitializationFails() public {
         delegateTo(address(wallet7201));
 
-        bytes32 message = keccak256(abi.encode("WalletB7201:initialize", block.chainid, alice, charlie));
+        bytes32 message = keccak256(
+            abi.encode("WalletB7201:initialize", block.chainid, alice, charlie)
+        );
 
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xB0B, message);
 
@@ -182,17 +194,17 @@ contract ImprovementsTest is Test {
     function testDelegationDesignators() public {
         delegateTo(address(walletA));
 
-        // The EOA's code points to Wallet A.
+        // the eoa's code points to wallet a.
         assertEq(alice.code, abi.encodePacked(hex"ef0100", address(walletA)));
 
         delegateTo(address(walletB));
 
-        // The EOA's code now points to Wallet B.
+        // the eoa's code now points to wallet b.
         assertEq(alice.code, abi.encodePacked(hex"ef0100", address(walletB)));
 
         delegateTo(address(wallet7201));
 
-        // Finally it points to the ERC-7201 wallet.
+        // finally it points to the erc-7201 wallet.
         assertEq(alice.code, abi.encodePacked(hex"ef0100", address(wallet7201)));
     }
 }

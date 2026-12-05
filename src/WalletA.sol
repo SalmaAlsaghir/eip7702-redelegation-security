@@ -10,7 +10,9 @@ contract WalletA {
         require(authorizedSigner == address(0), "Already initialized");
         require(signer != address(0), "Invalid signer");
 
-        bytes32 message = keccak256(abi.encode("WalletA:initialize", block.chainid, address(this), signer));
+        bytes32 message = keccak256(
+            abi.encode("WalletA:initialize", block.chainid, address(this), signer)
+        );
 
         require(ecrecover(message, v, r, s) == address(this), "Invalid signature");
 

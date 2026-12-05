@@ -7,7 +7,7 @@ import urllib.error
 from collections import defaultdict
 from pathlib import Path
 
-# Automatically load the private RPC URL.
+# automatically load the private rpc url.
 url = os.environ.get("ALCHEMY_RPC_URL")
 if not url:
     for line in Path(".env").read_text().splitlines():
@@ -113,7 +113,7 @@ for account, events in candidates.items():
         auths = events_by_block.get(block, [])
         expected = [a["delegate_target"].lower() for a in auths]
 
-        # EIP-7702 uses the zero address to clear code.
+        # eip-7702 uses the zero address to clear code.
         expected = [
             "EMPTY" if x == zero else x
             for x in expected

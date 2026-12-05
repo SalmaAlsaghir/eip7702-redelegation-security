@@ -41,7 +41,7 @@ def get_code(address):
     return bytes.fromhex(result["result"][2:])
 
 def strip_metadata(code):
-    # Solidity commonly appends CBOR metadata followed by
+    # solidity commonly appends cbor metadata followed by
     # a two-byte big-endian metadata length.
     if len(code) < 4:
         return code, 0
@@ -50,7 +50,7 @@ def strip_metadata(code):
     start = len(code) - length - 2
 
     if length > 0 and start >= 0:
-        # CBOR map major type = 5
+        # cbor map major type = 5
         if code[start] >> 5 == 5:
             return code[:start], length + 2
 
@@ -73,7 +73,7 @@ def scan(code):
         if op in OPCODES:
             counts[OPCODES[op]] += 1
 
-        # PUSH1-PUSH32: skip immediate bytes.
+        # push1-push32: skip immediate bytes.
         if 0x60 <= op <= 0x7F:
             i += 1 + (op - 0x5F)
         else:
