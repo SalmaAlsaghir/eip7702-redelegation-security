@@ -126,3 +126,15 @@ Five additional ERC-7779-inspired tests compare storage-base registration,
 fail-closed migration checks, nonce-preserving and nonce-resetting cleanup,
 and authorization requirements. These tests use study implementations, not
 production wallets or a full ERC-7779 compliance suite.
+
+## Entry-slot audit and the 0x0969 case
+
+Four accounts flagged for slot-level review (0x7869, 0x9501, 0xd667, 0x2b33) were checked at 15 block observations (results/entry_slot_audit.csv). In every one, slot 0 held a flag byte and a 20-byte destination, slots 1 to 3 were zero, and slot 0 never changed across 3 or 4 delegate changes per account.
+
+Of the seven intermediate delegates, five contain no SLOAD, SSTORE, DELEGATECALL or CALLCODE and cannot access account storage. 0x0727 uses the same slot-0 packing as 0x88cf and 0xfc2c (address in bytes 0 to 19, flag at byte 20). 0x0969 is the only delegate with a different layout: its storage operations are consistent with an address variable in slot 0, bytes 0 to 19, which is where the sweeper family stores its destination (results/delegate_slot_inspection.txt). The slot-key reading comes from short instruction windows, not a full disassembly.
+
+0x0969 was active on account 0xd667 at block 25604897. The only transaction with the account as direct recipient in that window (0x0f29...2f01, type 4, sent by 0x71df...a645) reverted. It dispatched to selector 0x1cff79cd, made one external call to 0xa68d... with selector 0x23b872dd, and reverted with "Call failed" (results/delegate_0969_tx_trace.txt). The account's own code (depth 1) executed no SLOAD or SSTORE, so the overlapping slot was never read. The only SLOAD in the trace was inside the callee. The delegation to 0x0969 persisted after the revert, which matches EIP-7702 semantics.
+
+The depth-1 trace also shows no CALLER, ORIGIN, ADDRESS or STATICCALL opcode before the external call (results/delegate_0969_depth1.txt). On this path no caller, origin or signature-precompile check ran. This is a separate risk from storage layout. It does not show who controlled the account or that anyone lost funds.
+
+What this shows and does not show: a layout overlap between two delegates existed in real state, and the one call into that window did not exercise it. No cross-layout reinterpretation, takeover or loss is established. Other functions of 0x0969 were not exercised.
