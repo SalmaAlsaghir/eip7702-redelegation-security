@@ -1,0 +1,29 @@
+No files changed, compilation skipped
+
+Ran 5 tests for test/Improvements.t.sol:ImprovementsTest
+[PASS] testDelegationDesignators() (gas: 28820)
+[PASS] testERC7201StorageIsolation() (gas: 260998)
+[PASS] testNonceCollisionInvalidatesCleanup() (gas: 314040)
+[PASS] testUnauthorizedCleanupFails() (gas: 158605)
+[PASS] testUnauthorizedERC7201InitializationFails() (gas: 55551)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 3.43ms (5.92ms CPU time)
+
+Ran 9 tests for test/Redelegation.t.sol:RedelegationTest
+[PASS] testCleanupPreventsOldPermission() (gas: 729368)
+[PASS] testNamespacedAdminInitialization() (gas: 678420)
+[PASS] testNamespacedStorage() (gas: 616360)
+[PASS] testOldPermissionReturns() (gas: 119475)
+[PASS] testOldSignatureCannotBeReplayed() (gas: 810940)
+[PASS] testPermissionReturnsWithoutCleanup() (gas: 658296)
+[PASS] testStorageCollision() (gas: 185718)
+[PASS] testStoragePersistence() (gas: 83756)
+[PASS] testUnauthorizedInitialization() (gas: 50795)
+Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 3.35ms (8.68ms CPU time)
+
+Ran 3 tests for test/MainnetInformedMigration.t.sol:MainnetInformedMigrationTest
+[PASS] testHistoricalMainnetState() (gas: 7595)
+[PASS] testHypotheticalNamespacedMigration() (gas: 303584)
+[PASS] testHypotheticalUnsafeMigration() (gas: 241905)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 361.70ms (1.28ms CPU time)
+
+Ran 3 test suites in 362.32ms (368.49ms CPU time): 17 tests passed, 0 failed, 0 skipped (17 total tests)

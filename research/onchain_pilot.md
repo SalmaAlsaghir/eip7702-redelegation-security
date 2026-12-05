@@ -57,6 +57,12 @@ EIP-7702 authorization processing semantics.
 - Opcode presence does not establish reachable behavior or slot semantics.
 - The examined transitions include probable forwarding/sweeper activity.
 - No exploitable mainnet storage-collision vulnerability was established.
+- The historical code/storage snapshots are not exhaustive storage-layout
+  audits. Entry slots for accounts 0x7869..., 0x9501..., 0xd667... and
+  0x2b33... require additional slot-level inspection; even checking slots
+  0-3 cannot rule out collisions involving hashed slots or mappings.
+- Only the examined forwarding-family pair was assessed for compatible
+  interpretation of its slot-0 destination field.
 - Synthetic Foundry tests establish possible failure modes, not
   vulnerabilities in the observed mainnet implementations.
 
@@ -67,7 +73,8 @@ EIP-7702 authorization processing semantics.
 - results/delegate_storage_opcodes.csv
 - results/delegate_getter_probes.csv
 - results/7702_case_transactions.csv
-- results/final_foundry_tests.txt
+- Reproduce current test results using `forge test --summary` (22 tests).
+- See `docs/reproducibility.md` for the pipeline and slot-level follow-up.
 
 ## Execution Trace Validation: Persistent Initialization State
 
@@ -111,4 +118,8 @@ Three additional Foundry tests passed:
 These are constructed migration scenarios, not observed attacks
 against deployed wallet implementations.
 
-Total Foundry results: 17 passing tests, 0 failures.
+Current Foundry results: 22 passing tests across four suites, 0 failures.
+Five additional ERC-7779-inspired tests compare storage-base registration,
+fail-closed migration checks, nonce-preserving and nonce-resetting cleanup,
+and authorization requirements. These tests use study implementations, not
+production wallets or a full ERC-7779 compliance suite.

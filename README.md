@@ -20,15 +20,19 @@ Ethereum Mainnet observations, and wallet architecture analysis.
 - `script/` — Authorization collection and empirical analysis
 - `research/` — Coinbase, MetaMask and Mainnet case studies
 - `results/` — Curated, reproducible analysis evidence
+- `docs/reproducibility.md` — Data pipeline, exact inputs/outputs and RPC requirements
 
 ## Experimental results
 
-17 Foundry tests passing:
-- Storage collision and persistence
-- Stale authorization after A-B-A redelegation
-- Explicit cleanup and nonce-related limitations
-- Namespaced storage isolation
-- Mainnet-informed hypothetical migration tests
+22 Foundry tests passing across four suites:
+- `RedelegationTest` (9): collisions, persistence, A-B-A and cleanup
+- `ImprovementsTest` (5): storage isolation, authorization and nonce interactions
+- `MainnetInformedMigrationTest` (3): historical fork and hypothetical migration
+- `ERC7779StudyTest` (5): append-only base registry, fail-closed compatibility policy,
+  nonce-preserving vs nonce-resetting cleanup, and unauthorized initialization
+
+The ERC-7779 examples are **ERC-7779-inspired study implementations**,
+not a full compliance test or a study of deployed wallet vulnerabilities.
 
 The historical-fork experiments use real account state but test
 hypothetical destination implementations. They do not demonstrate
@@ -81,9 +85,11 @@ source .env
 forge test --summary
 ```
 
-The mainnet-fork tests require the configured RPC endpoint.
-Analysis scripts are provided in `script/`; historical RPC
-queries may consume provider credits.
+The mainnet-fork tests require historical state access from the configured RPC endpoint.
+For the exact mainnet collection and analysis sequence, input/output files,
+trace reproduction, and limited slot-level audit, see
+[`docs/reproducibility.md`](docs/reproducibility.md).
+Running the full collection again may consume substantial provider credits.
 
 ## Security scope
 

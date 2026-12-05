@@ -1,0 +1,11 @@
+No files changed, compilation skipped
+
+Ran 5 tests for test/ERC7779Study.t.sol:ERC7779StudyTest
+[PASS] testMissingLegacyInterfaceFailsClosed() (gas: 38997)
+[PASS] testSafeCleanupPreservesNonceAndBlocksReplay() (gas: 244785)
+[PASS] testStorageBaseHistoryAcrossRedelegation() (gas: 399318)
+[PASS] testUnauthorizedCleanupOrReinitializationFails() (gas: 240415)
+[PASS] testUnsafeCleanupResetsNonceAndAllowsReplay() (gas: 284781)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 16.76ms (33.09ms CPU time)
+
+Ran 1 test suite in 22.70ms (16.76ms CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)

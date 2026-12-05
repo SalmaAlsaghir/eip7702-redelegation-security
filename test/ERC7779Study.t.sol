@@ -88,10 +88,24 @@ contract ERC7779StudyTest is Test {
         _delegate(address(walletA));
         bytes32[] memory restored = ERC7779StudyWallet(alice).accountStorageBases();
         assertEq(restored.length, 2);
+        assertEq(restored[0], BASE_A);
+        assertEq(restored[1], BASE_B);
+        assertFalse(_canUseBase(BASE_A));
+        assertFalse(_canUseBase(BASE_B));
     }
 
     function testMissingLegacyInterfaceFailsClosed() public {
+        assertEq(alice.code.length, 0);
+
         _delegate(address(legacyWallet));
+        assertEq(alice.code, abi.encodePacked(hex"ef0100", address(legacyWallet)));
+
+        // a known wallet b getter works, but the ERC-7779 interface is absent.
+        assertEq(WalletB(alice).admin(), address(0));
+        (bool ok, bytes memory result) = alice.staticcall(
+            abi.encodeWithSelector(IStudyInteroperableAccount.accountStorageBases.selector)
+        );
+        assertTrue(!ok || result.length == 0);
         assertFalse(_canUseBase(BASE_A));
     }
 
@@ -150,7 +164,9 @@ contract ERC7779StudyTest is Test {
                 uint256(1)
             )
         );
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(0xC0FFEE, digest);
+        uint256 outsiderKey = 0xC0FFEE;
+        assertTrue(vm.addr(outsiderKey) != alice);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(outsiderKey, digest);
         vm.expectRevert("Invalid signature");
         ERC7779StudyWallet(alice).initialize(charlie, v, r, s);
     }
