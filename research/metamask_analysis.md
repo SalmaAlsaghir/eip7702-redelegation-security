@@ -169,7 +169,9 @@ I read these tests but didn't run them myself.
 
 ## 9. Historical security audit findings
 
-I screened nine audit reports in the repository for relevance.
+I screened the nine audit reports that exist at the v1.3.0 commit (I listed them with
+`git ls-tree` at the pinned commit). Newer reports on the main branch are not part of
+this release, so I left them out.
 
 ### Cyfrin March 2025
 
@@ -191,8 +193,8 @@ resolved.
 Why it matters for my project: external nonce storage isn't enough when the signed
 operations aren't bound to the right context.
 
-The v1.3.0 type hash I looked at includes the EntryPoint. I should still check the
-complete hash construction.
+In v1.3.0, `getPackedUserOperationHash()` encodes the EntryPoint address (checked in
+section 14).
 
 ### Diligence February 2025
 
@@ -225,13 +227,19 @@ before EIP-7702 support, and it says the proposed fixes were not reviewed.
 
 ### Additional audit screening
 
-- cyfrin-4-25.pdf: allowance accounting and execution-mode restrictions.
-- cyfrin-5-25-part1.pdf: swap adapter validation and signature expiration.
-- cyfrin-5-25-part2.pdf: logical OR caveat composition and permission boundaries.
-- diligence-4-25.pdf: periodic allowances, swap authorization and execution checks.
-- diligence-8-24.pdf: delegation redemption, payment enforcers and front-running.
-- diligence-9-24.pdf: caveat enforcement and cryptographic changes. Internally dated
-  October 2024.
+- cyfrin-4-25.pdf: streaming enforcers raising spend without a real transfer, swap
+  adapter payload inconsistencies, unlimited-spend delegations and fee-on-transfer
+  tokens.
+- cyfrin-5-25-part1.pdf: missing zero-address checks and ambiguous expiration timestamp
+  validation in the swap adapter.
+- cyfrin-5-25-part2.pdf: execution mode restriction and delegate-controlled privilege
+  escalation in the logical OR caveat.
+- diligence-4-25.pdf: missing safe transfer, slippage protection, `abi.encodePacked`,
+  input validation and deadline enforcement.
+- diligence-8-24.pdf: open delegations with the payment enforcer, front-running and
+  differences from the ERC-7579 draft.
+- diligence-9-24.pdf: misuse of the ERC1155 and ERC721 balance enforcers and calldata
+  length. Internally dated October 2024.
 
 These reports give broader context on authorization security, but they aren't direct
 evidence of stale permissions after an EIP-7702 redelegation.
@@ -240,9 +248,11 @@ I kept the severity labels exactly as each auditor reported them.
 
 ## 10. ERC-7779 interoperability
 
-I ran a text search of src/ and documents/ for the ERC-7779 interface names and got no
-matches. That is preliminary negative evidence. It isn't proof that no migration
-mechanism exists.
+I ran a text search of src/ and documents/ for `7779`, `onRedelegation`,
+`accountStorageBases` and `accountId` and found no ERC-7779 names. The one `accountIds`
+hit is in `documents/PartialERC7579.md`, which lists it as an unsupported ERC-7579
+feature, so it is a different standard. That is preliminary negative evidence. It isn't
+proof that no migration mechanism exists.
 
 ## 11. Comparison with Coinbase
 
@@ -275,7 +285,8 @@ treated as interchangeable.
 
 ## 13. Limitations
 
-- This is a source-level case study of one pinned release.
+- This is a review of the code, docs and audit reports of one pinned release (v1.3.0).
+  I did not run the wallet.
 - I didn't run the upstream test suite.
 - I didn't run a MetaMask A -> B -> A permission test.
 - I haven't verified that this source revision matches the deployed runtime bytecode.

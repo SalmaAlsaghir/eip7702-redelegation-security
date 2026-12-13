@@ -7,7 +7,7 @@
 - Main contract: EIP7702Proxy
 - Supporting contracts: NonceTracker, CoinbaseSmartWalletValidator
 - Scope: I looked at storage management, implementation changes, authorization,
-  replay protection and redelegation.
+  replay protection and redelegation, using the code, tests, docs and audit reports.
 
 ## 2. Architecture
 
@@ -233,6 +233,7 @@ as present-day vulnerabilities.
 ### February 2025
 
 Reviewed commit: 9c0c9e62
+Review period: February 4 to 5, 2025. The report itself is dated April 25, 2025.
 
 Reported:
 - 1 high
@@ -253,7 +254,19 @@ Resolution: Coinbase removed the initialization flag. Cantina marked this findin
 LOW: Redelegating to another ERC-1967 proxy could reuse old implementation-slot state
 and bypass proxy assumptions.
 Resolution: mitigation through off-chain monitoring and recovery was discussed, and
-important limitations were acknowledged.
+important limitations were acknowledged. Coinbase added a `resetImplementation`
+endpoint, but Cantina pointed out that resetting the implementation slot alone is not
+enough because the owners need to be reset too. Coinbase said it would handle that in a
+later version and the finding stayed Acknowledged, so I don't treat it as fixed.
+
+INFORMATIONAL (3.4.1): Cantina says there is no real way to enforce removal of EOA
+storage left over from an old delegate when a user sets a new one, and it mentions
+ERC-7779 as a possible way forward. Coinbase acknowledged it and left it to block
+explorers and the new delegate to clear storage. This is the closest outside statement
+of the problem my project looks at.
+
+The report's summary also says several issues were not fully resolved and recommends
+another review before production.
 
 The other findings were about ERC-1271 signature behavior, receive-function
 compatibility and signature formatting.
@@ -339,7 +352,8 @@ These are related mechanisms, not identical attack traces.
   A -> B -> A redelegation?
 - Can cleanup mechanisms leave stale access-control state?
 - Which wallet implementations expose ERC-7779-style migration hooks or historical
-  storage-base information?
+  storage-base information? (A text search of this repository's src/ for ERC-7779 names
+  found nothing.)
 - How often does redelegation between different implementations actually happen
   on-chain? (My 300-block mainnet pilot only gives a small, clustered sample.)
 - Which protections depend on off-chain wallet software?

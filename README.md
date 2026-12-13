@@ -6,7 +6,8 @@ EIP-7702 lets a normal Ethereum account (an EOA) run smart contract code. If the
 account later switches to a different implementation, its storage stays exactly where
 it was. I wanted to find out what goes wrong when a new implementation reads storage
 that an old one wrote. To do that I wrote Foundry tests, looked at 300 blocks of
-Ethereum mainnet, and read through how Coinbase and MetaMask deal with the problem.
+Ethereum mainnet, and reviewed how Coinbase and MetaMask deal with the problem, using their code, docs
+and audit reports.
 
 ## What I wanted to find out
 
@@ -22,6 +23,7 @@ Ethereum mainnet, and read through how Coinbase and MetaMask deal with the probl
 - `test/`: Foundry tests (some local, some fork mainnet)
 - `script/`: scripts I used to collect and analyze the mainnet data
 - `research/`: my notes on Coinbase, MetaMask and the mainnet pilot
+- `docs/references.md`: sources, pinned commits and the audit reports I read
 - `results/`: saved outputs from the scripts and tests
 - `docs/reproducibility.md`: script order, inputs, outputs and RPC requirements
 
@@ -116,4 +118,5 @@ and scripts myself and checked the results.
 - ERC-7201: https://eips.ethereum.org/EIPS/eip-7201
 - ERC-7779: https://eips.ethereum.org/EIPS/eip-7779
 
-The sources for the Coinbase and MetaMask notes are listed in `research/`.
+The full list, including the pinned Coinbase and MetaMask commits and the audit
+reports, is in [`docs/references.md`](docs/references.md).
