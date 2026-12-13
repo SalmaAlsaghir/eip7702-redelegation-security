@@ -171,3 +171,24 @@ What this shows and what it doesn't: a layout overlap between two delegates exis
 real state, and the one call into that window didn't exercise it. I haven't established
 any cross-layout reinterpretation, takeover or loss. I never exercised the other
 functions of 0x0969.
+
+## Forwarder classification (follow-up check)
+Slot 0 and balance were read for all 12 accounts at their last observed
+block and at latest (script/classify_forwarders.py,
+results/forwarder_classification.csv).
+
+- 11 of 12 accounts hold one of three shared slot-0 destinations
+  (0x8863... x6, 0x810b... x3, 0x986b... x2). One account has an empty slot 0.
+- All 24 balance readings are 0.0 ETH (rounded to 6 decimals).
+- Four accounts follow the same two-step chain to 0xfc2c, 1 to 5 blocks
+  per step. Four accounts had 0x88cf installed in block 25,604,750.
+- At latest, 7 accounts use a newer delegate (0x8332...) and some slot-0
+  destinations changed, so these operators kept redelegating.
+- The destination getter was verified only for 0x88cf and 0xfc2c. For other
+  delegates slot 0 is the raw value.
+
+Reading: the sample is dominated by automated forwarder-style accounts.
+This is consistent with sweeping of compromised wallets and also with a
+legitimate custody or forwarding service. The data cannot separate the two.
+The pilot shows that redelegation with persistent storage occurs. It does
+not show how user wallets behave during migration.
