@@ -108,9 +108,7 @@ Heads up: rerunning the whole collection can use a lot of provider credits.
 
 ## AI assistance
 
-I used AI assistants to help draft parts of the code (the ERC-7779 study contracts and
-tests, and some scripts) and the docs, with my professor's permission. I ran the tests
-and scripts myself and checked the results.
+I used AI tools while working on this project: GitHub Copilot in VS Code, Cursor and Claude. They helped with debugging, writing and adjusting the Solidity tests and Python scripts, data analysis, and drafting and editing documentation and slides. The research question, experiment design, interpretation of the results and the final report are my own. I ran and reviewed all code and results myself.
 
 ## References
 
@@ -120,7 +118,3 @@ and scripts myself and checked the results.
 
 The full list, including the pinned Coinbase and MetaMask commits and the audit
 reports, is in [`docs/references.md`](docs/references.md).
-
-## AI assistance
-
-I used AI tools while working on this project: GitHub Copilot in VS Code, Cursor and Claude. They helped with debugging, writing and adjusting the Solidity tests and Python scripts, data analysis, and drafting and editing documentation and slides. The research question, experiment design, interpretation of the results and the final report are my own. I ran and reviewed all code and results myself.
