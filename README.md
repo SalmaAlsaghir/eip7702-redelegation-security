@@ -93,7 +93,7 @@ source .env
 forge test --summary
 ```
 
-The forked tests need historical state from the RPC endpoint. The script order, trace
+The forked tests need historical state from the RPC endpoint. Without an endpoint, the 19 local tests pass and `MainnetInformedMigrationTest` fails in `setUp()` with `ALCHEMY_RPC_URL` not found. To run only the local tests, use `forge test --no-match-contract MainnetInformedMigrationTest`. The script order, trace
 commands and slot check are in [`docs/reproducibility.md`](docs/reproducibility.md).
 Heads up: rerunning the whole collection can use a lot of provider credits.
 
